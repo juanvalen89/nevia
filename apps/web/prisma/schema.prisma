@@ -1,0 +1,154 @@
+// Modelo de datos de Nevia (Fase 1).
+// Minimización: no se guarda nombre, DNI, domicilio, teléfono ni fecha de nacimiento del paciente.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  MEDICO
+  ADMIN
+}
+
+enum Ojo {
+  OD
+  OI
+}
+
+enum EstadoEvaluacion {
+  BORRADOR
+  COMPLETA
+}
+
+enum NivelRiesgo {
+  ALTO
+  INTERMEDIO
+  BAJO
+  INSUFICIENTE
+}
+
+enum TipoImagen {
+  RETINOGRAFIA
+  ECOGRAFIA
+  OCT
+  AUTOFLUORESCENCIA
+  OTRO
+}
+
+model Usuario {
+  id            String       @id @default(cuid())
+  email         String       @unique
+  nombre        String
+  matricula     String
+  rol           Rol          @default(MEDICO)
+  passwordHash  String
+  totpSecret    String?
+  totpActivo    Boolean      @default(false)
+  activo        Boolean      @default(false) // lo activa un administrador tras verificar la matrícula
+  aceptoTerminos DateTime?
+  creadoEn      DateTime     @default(now())
+  sesiones      Sesion[]
+  pacientes     Paciente[]
+  evaluaciones  Evaluacion[]
+  auditoria     Auditoria[]
+}
+
+model Sesion {
+  id          String   @id // hash SHA-256 del token; el token solo vive en la cookie
+  usuarioId   String
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  segundoFactor Boolean @default(false)
+  expira      DateTime
+  creadoEn    DateTime @default(now())
+
+  @@index([usuarioId])
+}
+
+model Paciente {
+  id            String    @id @default(cuid())
+  /// Número de historia clínica del consultorio que lo carga. Único por médico.
+  historiaClinica String
+  edad          Int?
+  sexo          String?
+  medicoId      String
+  medico        Usuario   @relation(fields: [medicoId], references: [id])
+  lesiones      Lesion[]
+  creadoEn      DateTime  @default(now())
+
+  @@unique([medicoId, historiaClinica])
+}
+
+model Lesion {
+  id           String       @id @default(cuid())
+  pacienteId   String
+  paciente     Paciente     @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  ojo          Ojo
+  localizacion String?
+  evaluaciones Evaluacion[]
+  creadoEn     DateTime     @default(now())
+}
+
+model Evaluacion {
+  id                  String           @id @default(cuid())
+  lesionId            String
+  lesion              Lesion           @relation(fields: [lesionId], references: [id], onDelete: Cascade)
+  medicoId            String
+  medico              Usuario          @relation(fields: [medicoId], references: [id])
+  fechaExamen         DateTime
+  estado              EstadoEvaluacion @default(BORRADOR)
+  consentimiento      Boolean          @default(false)
+  agudezaVisual       String?
+  /// DatosClinicos del motor, tal como se cargaron.
+  datos               Json?
+  /// ResultadoEvaluacion completo devuelto por el motor.
+  resultado           Json?
+  nivel               NivelRiesgo?
+  protocoloVersion    String?
+  conductaConfirmada  Boolean?
+  conductaMedico      String?
+  motivoDiferencia    String?
+  derivadoEn          DateTime?
+  centroDerivacion    String?
+  proximoControl      DateTime?
+  imagenes            Imagen[]
+  creadoEn            DateTime         @default(now())
+  actualizadoEn       DateTime         @updatedAt
+
+  @@index([medicoId, estado])
+  @@index([nivel])
+}
+
+model Imagen {
+  id            String     @id @default(cuid())
+  evaluacionId  String
+  evaluacion    Evaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+  tipo          TipoImagen
+  clave         String     @unique // ruta en el almacenamiento; nunca pública
+  mime          String
+  bytes         Int
+  ancho         Int?
+  alto          Int?
+  /// Resultado del control de calidad automático (resolución, brillo, nitidez).
+  calidad       Json?
+  creadoEn      DateTime   @default(now())
+}
+
+model Auditoria {
+  id         String   @id @default(cuid())
+  usuarioId  String?
+  usuario    Usuario? @relation(fields: [usuarioId], references: [id])
+  accion     String
+  entidad    String?
+  entidadId  String?
+  detalle    Json?
+  ip         String?
+  creadoEn   DateTime @default(now())
+
+  @@index([entidad, entidadId])
+  @@index([creadoEn])
+}

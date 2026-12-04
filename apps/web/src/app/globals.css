@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+body { @apply bg-white text-slate-900 antialiased; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-turquesa-500 focus-visible:ring-offset-2 disabled:opacity-50; }
+  .btn-primario { @apply btn bg-petroleo-700 text-white hover:bg-petroleo-800; }
+  .btn-secundario { @apply btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50; }
+  .tarjeta { @apply rounded-2xl border border-slate-200 bg-white p-5 sm:p-6; }
+  .etiqueta { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+  .campo { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-turquesa-500 focus:outline-none focus:ring-2 focus:ring-turquesa-500/30; }
+  .titulo { @apply text-2xl font-semibold tracking-tight text-slate-900; }
+  .subtitulo { @apply text-sm text-slate-500; }
+}

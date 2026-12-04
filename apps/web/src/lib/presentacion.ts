@@ -48,6 +48,5 @@ export const TEXTO_PACIENTE: Record<NivelRiesgo, { que: string; hacer: string }>
 export const CENTRO_REFERENCIA = {
   nombre: "Consultores Oftalmológicos",
   detalle: "Centro de referencia sugerido. Usted puede consultar en el centro especializado de su preferencia.",
-  // TODO: completar con dirección, teléfono y web reales del centro.
-  contacto: "Buenos Aires · datos de contacto a completar",
+  contacto: "Montevideo 1410 (C1018ACF), Ciudad de Buenos Aires · Turnos: (011) 2150-2990 · recepcion@consultoresoftalmologicos.com · consultoresoftalmologicos.com",
 };

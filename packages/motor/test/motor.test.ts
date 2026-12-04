@@ -69,6 +69,7 @@ describe("motor clínico v0.1", () => {
     );
     expect(r.nivel).toBe("alto");
     expect(r.tfsom.presentes).toBe(4);
+    expect(r.plazo).toBe("Derivación inmediata; idealmente, consulta con el especialista dentro de la misma semana.");
     expect(r.moles.cadena).toBe("0-2-2-0-1");
     expect(r.moles.totalMinimo).toBe(5);
     expect(r.moles.categoria).toBe("probable_melanoma");

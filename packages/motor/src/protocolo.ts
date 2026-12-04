@@ -63,7 +63,7 @@ export const PROTOCOLO_V0_1: Protocolo = {
       "No es posible clasificar adecuadamente la lesión. Solicitar los estudios faltantes o evaluación presencial.",
   },
   plazos: {
-    alto: null,
+    alto: "Derivación inmediata; idealmente, consulta con el especialista dentro de la misma semana.",
     intermedio: "Control cada 3 meses; tras 1 año de estabilidad, cada 6 meses.",
     bajoPrimeraVez: "Control cada 3 meses; tras 1 año de estabilidad, cada 6 meses.",
     bajoDocumentada: null,

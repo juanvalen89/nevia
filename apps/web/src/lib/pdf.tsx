@@ -136,7 +136,7 @@ function HojaPaciente({ d }: { d: DatosInforme }) {
         <Text style={s.h2}>¿Qué tiene que hacer?</Text>
         <View style={[s.caja, { backgroundColor: c.hexFondo }]}>
           <Text style={{ fontFamily: "Helvetica-Bold" }}>{txt.hacer}</Text>
-          {r.plazo && <Text>Controles: {r.plazo}</Text>}
+          {r.plazo && <Text>Cuándo: {r.plazo}</Text>}
           {r.datosMinimosFaltantes.length > 0 && r.nivel === "insuficiente" && <Text>Estudios que faltan: {r.datosMinimosFaltantes.join("; ")}.</Text>}
         </View>
         <Text style={s.h2}>¿Dónde consultar?</Text>

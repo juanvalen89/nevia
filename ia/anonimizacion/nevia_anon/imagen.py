@@ -29,6 +29,14 @@ LADO_TRABAJO = 512  # se calcula la máscara sobre una copia reducida
 COBERTURA_MAX = 0.92  # si el "círculo" ocupa más que esto, es campo amplio sin borde
 COBERTURA_MIN = 0.15  # si ocupa menos, no se encontró el fondo de ojo
 
+# Detector de texto. Calibrado en diciembre de 2026 con imágenes reales de Optos
+# California, Topcon, Heidelberg Spectralis y Quantel (Compact Touch y Aviso).
+TEXTO_CLARO = 200  # el canal más brillante de una letra clara
+TEXTO_CLARO_MIN_CANAL = 120  # y el más oscuro: Optos imprime en color, la retina es roja
+TEXTO_OSCURO = 40
+TEXTO_MIN_CARACTERES = 5  # con 4, el moteado del OCT y los cruces de vasos daban falsas alarmas
+TEXTO_SEPARACION = 1.0  # espacio máximo entre letras, en alturas de letra
+
 
 class ImagenNoSoportada(Exception):
     pass
@@ -36,10 +44,49 @@ class ImagenNoSoportada(Exception):
 
 @dataclass
 class Plantilla:
-    """Zonas fijas donde un equipo imprime datos. Coordenadas en fracción (0-1)."""
+    """Zonas fijas donde un equipo imprime datos.
+
+    `rectangulos`: (x0, y0, x1, y1) en fracción del ancho y del alto (0-1).
+    `rectangulos_alto`: igual, pero x se mide en múltiplos del ALTO desde el borde
+    izquierdo. Sirve para exportaciones de Heidelberg cuyo ancho cambia según
+    cuántos cortes de OCT trae, mientras el panel infrarrojo (cuadrado, a la
+    izquierda) y su texto quedan siempre en el mismo lugar.
+    """
 
     rectangulos: list[tuple[float, float, float, float]] = field(default_factory=list)
     mascara_circulo: bool | None = None  # None = según el tipo de imagen
+    rectangulos_alto: list[tuple[float, float, float, float]] = field(default_factory=list)
+
+    def tapar(self, arr: np.ndarray) -> None:
+        alto, ancho = arr.shape[:2]
+        for fx0, fy0, fx1, fy1 in self.rectangulos:
+            x0, x1 = int(fx0 * ancho), int(np.ceil(fx1 * ancho))
+            y0, y1 = int(fy0 * alto), int(np.ceil(fy1 * alto))
+            arr[y0:y1, x0:x1] = 0
+        for hx0, fy0, hx1, fy1 in self.rectangulos_alto:
+            x0, x1 = int(hx0 * alto), int(np.ceil(hx1 * alto))
+            y0, y1 = int(fy0 * alto), int(np.ceil(fy1 * alto))
+            arr[y0:y1, x0:x1] = 0
+
+
+@dataclass
+class Equipo:
+    """Un equipo con una plantilla por tamaño de exportación (medidas con imágenes reales).
+
+    Si la imagen tiene un tamaño que no está medido se usa `por_defecto` y se avisa
+    al revisor, porque el texto puede estar en otro lugar.
+    """
+
+    nombre: str
+    variantes: dict[tuple[int, int], Plantilla] = field(default_factory=dict)
+    por_defecto: Plantilla | None = None
+
+    def elegir(self, ancho: int, alto: int) -> tuple[Plantilla | None, str | None]:
+        p = self.variantes.get((ancho, alto))
+        if p is not None:
+            return p, None
+        aviso = f"Formato {ancho}x{alto} no medido para {self.nombre}: revisar bordes y esquinas"
+        return self.por_defecto, aviso
 
 
 @dataclass
@@ -159,17 +206,26 @@ def mascara_circulo(gris: np.ndarray) -> tuple[np.ndarray | None, float]:
     return np.asarray(grande) > 127, cobertura
 
 
-def detectar_texto(gris: np.ndarray) -> list[tuple[int, int, int, int]]:
-    """Heurística: renglones de 4 o más manchas con forma de carácter, alineadas.
+def detectar_texto(arr: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Heurística: renglones de 5 o más manchas con forma de carácter, alineadas.
 
     Busca caracteres claros sobre fondo oscuro y oscuros sobre fondo claro.
-    Devuelve las cajas (x0, y0, x1, y1) de cada renglón sospechoso.
+    "Claro" es claro en los tres canales (blanco, amarillo pálido, celeste: los
+    colores que usan Optos, Quantel y Heidelberg), no solo en el rojo: así los
+    vasos y reflejos de la retina no cuentan como letras.
+    Acepta gris (2D) o RGB. Devuelve las cajas (x0, y0, x1, y1) de cada renglón
+    sospechoso.
     """
-    alto, ancho = gris.shape
+    if arr.ndim == 3:
+        maximo, minimo = arr.max(axis=2), arr.min(axis=2)
+    else:
+        maximo = minimo = arr
+    alto, ancho = maximo.shape
     h_min = max(5, int(alto * 0.005))
     h_max = max(h_min + 1, int(alto * 0.06))
     renglones: list[tuple[int, int, int, int]] = []
-    for binaria in (gris >= 200, gris <= 40):
+    claro = (maximo >= TEXTO_CLARO) & (minimo >= TEXTO_CLARO_MIN_CANAL)
+    for binaria in (claro, maximo <= TEXTO_OSCURO):
         if binaria.mean() > 0.6:  # es el fondo, no el texto
             continue
         etiquetas, n = ndimage.label(binaria)
@@ -199,32 +255,34 @@ def detectar_texto(gris: np.ndarray) -> list[tuple[int, int, int, int]]:
                 bx0, by0, bx1, by1 = cajas[b]
                 h = max(y1 - y0, by1 - by0)
                 mismo_renglon = abs((by0 + by1) / 2 - (y0 + y1) / 2) <= h / 2
-                cerca = bx0 - x1 <= 1.5 * h and bx1 >= x0
+                cerca = bx0 - x1 <= TEXTO_SEPARACION * h and bx1 >= x0
                 if mismo_renglon and cerca:
                     cadena.append(b)
                     x0, y0, x1, y1 = min(x0, bx0), min(y0, by0), max(x1, bx1), max(y1, by1)
-            if len(cadena) >= 4:
+            if len(cadena) >= TEXTO_MIN_CARACTERES:
                 for c in cadena:
                     usadas[c] = True
                 renglones.append((x0, y0, x1, y1))
     return renglones
 
 
-def anonimizar(ruta: Path, tipo: str, plantilla: Plantilla | None = None) -> Resultado:
+def anonimizar(ruta: Path, tipo: str, plantilla: Plantilla | Equipo | None = None) -> Resultado:
     avisos: list[str] = []
     img = cargar_pixeles(ruta, avisos)
     arr = np.array(img)
     alto, ancho = arr.shape[:2]
+
+    if isinstance(plantilla, Equipo):
+        plantilla, aviso = plantilla.elegir(ancho, alto)
+        if aviso:
+            avisos.append(aviso)
 
     # La huella se calcula sobre los píxeles originales: identifica la imagen
     # (y detecta duplicados) sin depender del nombre de archivo.
     huella = hashlib.sha256(arr.tobytes() + f"{arr.shape}".encode()).digest()
 
     if plantilla is not None:
-        for fx0, fy0, fx1, fy1 in plantilla.rectangulos:
-            x0, x1 = int(fx0 * ancho), int(np.ceil(fx1 * ancho))
-            y0, y1 = int(fy0 * alto), int(np.ceil(fy1 * alto))
-            arr[y0:y1, x0:x1] = 0
+        plantilla.tapar(arr)
     else:
         avisos.append("Equipo sin plantilla: revisar bordes y esquinas con cuidado")
 
@@ -241,7 +299,7 @@ def anonimizar(ruta: Path, tipo: str, plantilla: Plantilla | None = None) -> Res
         else:
             arr[~mascara] = 0
 
-    zonas = detectar_texto(_gris(arr))
+    zonas = detectar_texto(arr)
     if zonas:
         avisos.append(f"Posible texto en {len(zonas)} zona(s)")
 

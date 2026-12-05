@@ -1,0 +1,24 @@
+[project]
+name = "nevia-anon"
+version = "0.1.0"
+description = "Nevia (experimental): anonimización de imágenes oculares para armar datasets de investigación. No forma parte del motor clínico."
+requires-python = ">=3.10"
+dependencies = [
+  "pillow>=10",
+  "numpy>=1.26",
+  "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+dicom = ["pydicom>=2.4"]
+test = ["pytest>=8", "pydicom>=2.4"]
+
+[project.scripts]
+nevia-anon = "nevia_anon.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["nevia_anon"]

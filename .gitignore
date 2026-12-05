@@ -4,3 +4,19 @@ dist
 coverage
 .env*
 !.env.example
+
+# ia/: nunca subir datos de pacientes, claves ni datasets
+ia/**/.venv/
+ia/**/*.egg-info/
+ia/**/__pycache__/
+ia/**/.pytest_cache/
+ia/**/build/
+*.hex
+*.dcm
+ia/**/*.jpg
+ia/**/*.jpeg
+ia/**/*.png
+ia/**/*.tif
+ia/**/*.tiff
+ia/**/manifiesto*.csv
+ia/**/revision*.csv

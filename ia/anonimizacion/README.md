@@ -9,12 +9,14 @@ las imágenes no salen de ahí hasta que una persona las aprueba.
 1. **Se queda solo con los píxeles.** Lee JPG, PNG, TIFF, WebP, BMP o DICOM de un cuadro y lo vuelve a
    guardar como PNG nuevo. Se pierden EXIF, XMP, ICC, comentarios y todas las etiquetas DICOM
    (nombre, ID, fecha de nacimiento, institución, etc.).
-2. **Tapa las zonas fijas del equipo.** Con una plantilla por equipo (`plantillas.ejemplo.json`) se
-   ponen en negro los rectángulos donde ese equipo imprime nombre, fecha o HC.
+2. **Tapa las zonas fijas del equipo.** Con la plantilla del equipo (`plantillas.consultores.json`) se
+   ponen en negro los rectángulos donde ese equipo imprime nombre, fecha o HC. Cada equipo tiene una
+   variante por tamaño de exportación; si llega un tamaño que no se midió, se aplica una plantilla
+   general y la imagen sale con aviso.
 3. **Borra todo lo que está afuera del círculo** en retinografías y autofluorescencias. Ahí suelen
    estar los textos. En campo amplio (el fondo ocupa todo el cuadro) no se puede, y lo avisa.
-4. **Busca texto que haya quedado** con una heurística (renglones de manchas con forma de letra) y lo
-   marca en rojo en la hoja de revisión.
+4. **Busca texto que haya quedado** con una heurística (renglones de 5 o más manchas con forma de
+   letra, claras en los tres canales u oscuras) y lo marca en rojo en la hoja de revisión.
 5. **Renombra** cada archivo con un seudónimo; el nombre original nunca se copia.
 
 Los datos de la planilla también se reducen:
@@ -44,7 +46,7 @@ nevia-anon clave --salida ~/nevia-privado/clave.hex
 # 2. Por cada lote: una planilla CSV (coma o punto y coma) con
 #    archivo, hc, ojo, fecha, tipo  [, equipo, edad]
 nevia-anon procesar --manifiesto ~/exportacion/manifiesto.csv \
-  --clave ~/nevia-privado/clave.hex --plantillas plantillas.json \
+  --clave ~/nevia-privado/clave.hex --plantillas plantillas.consultores.json \
   --salida ~/nevia-privado/lote-2026-12
 
 # 3. Abrir lote-2026-12/revision.html, revisar cada imagen, marcar las limpias
@@ -74,12 +76,38 @@ El dataset sale sin etiquetas. Cuando la app de seguimiento esté lista, se expo
 desplazadas, y se une por `id_paciente` + `ojo` + `fecha_desplazada`. Ese paso todavía no está
 programado: depende de qué campos guarde la otra app.
 
+## Equipos de Consultores
+
+`plantillas.consultores.json` se midió en diciembre de 2026 sobre imágenes reales del consultorio
+(con OCR local en la computadora del consultorio; ninguna imagen salió de ahí ni está en este
+repositorio). En la columna `equipo` del manifiesto va el nombre o un alias:
+
+| Equipo | `equipo` | Dónde imprime datos | Qué se hace |
+| --- | --- | --- | --- |
+| Optos California | `optos-california`, `optos` | Exportación color con recuadro (3997x3989): apellido, nombre, fecha de nacimiento, modo, fecha y hora arriba a la izquierda; modelo y fecha arriba a la derecha; datos de captura en las esquinas de abajo. El texto es de color, no blanco. Las exportaciones en gris (3900x3072, 3600x2700) no traen texto. | Se tapan las 4 esquinas. No se usa el círculo: el campo amplio llena el cuadro. |
+| Topcon TRC-50 (RX50) | `topcon-trc50`, `topcon` | No se encontró texto impreso en 2576x1934, 2588x1958, 1616x1216, 1392x1040, 1388x1038 ni 1320x1032. | Todo lo de afuera del círculo queda en negro. |
+| Heidelberg Spectralis | `heidelberg-spectralis`, `spectralis`, `oct` | IR + cortes (alto 596, 1242 o 2275): apellido, nombre, fecha de nacimiento o N.º de paciente, fecha y ojo abajo a la izquierda del panel IR. Captura de Heyex 2 (1596x1030, 1596x990): nombre y ojo en la barra de arriba. Hoja de informe (948x937, 948x933): paciente, nacimiento, sexo, fecha, operador, diagnóstico. | Franja de abajo del panel IR (se mide en función del alto, porque el ancho cambia con la cantidad de cortes); barras de arriba y abajo en capturas e informes. |
+| Quantel Medical | `quantel`, `ecografo` | Compact Touch (1024x768) y Aviso (1280x959): fecha en el primer renglón y nombre del paciente con las ganancias en el segundo. | Se tapan los dos renglones de arriba y los datos de sonda de abajo a la izquierda. |
+
+Además, los **nombres de archivo** de las carpetas traen apellido, nombre y HC: el programa nunca los
+copia (cada imagen sale con un seudónimo).
+
+Lo que se sabe que la plantilla no cubre y queda para la revisión humana:
+
+- **Heyex 2, vista de evolución**: imprime la fecha de cada estudio sobre las miniaturas, en una
+  posición que cambia. El detector la marca; esas imágenes conviene descartarlas.
+- En los JPG de 1024x768 conviven ecografías Quantel y capturas de OCT: el tamaño no alcanza para
+  saber el equipo, por eso la columna `equipo` del manifiesto es obligatoria en la práctica.
+- Retinografías oscuras (angiografía, ICG) de Topcon: el círculo se calcula por brillo y en
+  imágenes muy oscuras puede recortar algo de periferia. No deja texto, pero se pierde imagen.
+- El detector todavía da falsas alarmas en el moteado del OCT y en algún cruce de vasos: ordena la
+  revisión, no la reemplaza.
+
 ## Pendiente antes de usarlo con pacientes reales
 
-- **Plantillas de cada equipo del consultorio.** Las de `plantillas.ejemplo.json` son inventadas;
-  hay que medirlas con una imagen real de cada equipo y modo de exportación.
-- **Calibrar la detección de texto** con imágenes reales: los umbrales actuales salieron de imágenes
-  sintéticas.
+- **Formatos que no estaban en las carpetas revisadas** (otros modos de exportación, DICOM directo
+  de los equipos): salen con aviso de "formato no medido"; si se vuelven frecuentes, medirlos y
+  agregarlos a `plantillas.consultores.json`.
 - DICOM de varios cuadros (volúmenes OCT, videos) todavía no está soportado: los rechaza.
 - Fotos externas o de cara: fuera de alcance, no usar.
 - Confirmar que el consentimiento cubre uso en investigación / entrenamiento de IA, y el aval del

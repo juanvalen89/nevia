@@ -203,3 +203,89 @@ def test_no_escribe_dentro_de_un_repo(tmp_path, clave):
     m.write_text("archivo,hc,ojo,fecha,tipo\n")
     assert cli.main(["procesar", "--manifiesto", str(m), "--clave", str(clave),
                      "--salida", str(tmp_path / "repo" / "salida")]) == 2
+
+
+# --- Plantillas de los equipos de Consultores (imágenes sintéticas que imitan el layout) ---
+
+PLANTILLAS = Path(__file__).resolve().parents[1] / "plantillas.consultores.json"
+
+
+def _fondo_ruido(ancho, alto, semilla=0):
+    rng = np.random.default_rng(semilla)
+    return Image.fromarray(rng.integers(20, 90, size=(alto, ancho, 3), dtype=np.uint8))
+
+
+def quantel_compact_touch(ruta: Path) -> Path:
+    """1024x768: fecha arriba a la derecha, nombre en el segundo renglón."""
+    img = _fondo_ruido(1024, 768)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1023, 62), fill=(0, 0, 0))
+    d.text((470, 8), "OD  Compact Touch 12/03/2024", fill=(255, 255, 255), font=_fuente(18))
+    d.text((6, 40), f"{NOMBRE}   Gain=80dB", fill=(255, 255, 255), font=_fuente(18))
+    img.save(ruta, "PNG")
+    return ruta
+
+
+def heidelberg_ir_oct(ruta: Path) -> Path:
+    """1264x596: panel IR cuadrado a la izquierda con nombre, nacimiento y fecha abajo."""
+    img = _fondo_ruido(1264, 596, 1)
+    d = ImageDraw.Draw(img)
+    d.text((10, 508), f"{NOMBRE}, 01/02/1950", fill=(255, 255, 255), font=_fuente(16))
+    d.text((10, 540), "12/03/2024, OD", fill=(255, 255, 255), font=_fuente(16))
+    img.save(ruta, "PNG")
+    return ruta
+
+
+def test_plantillas_de_consultores_son_validas():
+    pl = cli._cargar_plantillas(PLANTILLAS)
+    for nombre in ("optos-california", "topcon-trc50", "heidelberg-spectralis", "quantel"):
+        assert isinstance(pl[nombre], imagen.Equipo)
+        assert pl[nombre].por_defecto is not None, f"{nombre} necesita plantilla por defecto"
+    assert pl["optos"] is pl["optos-california"]
+    assert pl["spectralis"] is pl["heidelberg-spectralis"]
+
+
+def test_quantel_tapa_nombre_y_fecha(tmp_path):
+    equipo = cli._cargar_plantillas(PLANTILLAS)["quantel"]
+    r = imagen.anonimizar(quantel_compact_touch(tmp_path / "eco.png"), "ecografia", equipo)
+    arr = np.array(r.imagen)
+    assert arr[:65].max() == 0
+    assert not r.zonas_texto
+    assert not any("no medido" in a for a in r.avisos)
+
+
+def test_heidelberg_tapa_texto_del_panel_ir_sin_tocar_el_corte(tmp_path):
+    equipo = cli._cargar_plantillas(PLANTILLAS)["heidelberg-spectralis"]
+    r = imagen.anonimizar(heidelberg_ir_oct(tmp_path / "oct.png"), "oct", equipo)
+    arr = np.array(r.imagen)
+    assert arr[495:, :596].max() == 0, "texto del panel IR tapado"
+    assert arr[300, 900].sum() > 0, "el corte de OCT se conserva"
+    assert not r.zonas_texto
+
+
+def test_formato_no_medido_usa_por_defecto_y_avisa(tmp_path):
+    equipo = cli._cargar_plantillas(PLANTILLAS)["quantel"]
+    ruta = tmp_path / "eco.png"
+    _fondo_ruido(800, 600).save(ruta)
+    r = imagen.anonimizar(ruta, "ecografia", equipo)
+    assert any("800x600 no medido" in a for a in r.avisos)
+    assert np.array(r.imagen)[: int(0.12 * 600)].max() == 0
+
+
+def test_detector_ve_texto_de_color_y_no_la_retina_roja():
+    arr = np.zeros((400, 900, 3), dtype=np.uint8)
+    img = Image.fromarray(arr)
+    d = ImageDraw.Draw(img)
+    d.text((10, 10), TEXTO, fill=(240, 230, 140), font=_fuente(24))  # amarillo pálido, como Optos
+    # "letras" rojo saturado, como reflejos o vasos sobre la retina: no son texto
+    d.text((10, 300), TEXTO, fill=(255, 60, 20), font=_fuente(24))
+    zonas = imagen.detectar_texto(np.array(img))
+    assert any(y0 < 60 for _, y0, _, _ in zonas)
+    assert not any(y0 > 250 for _, y0, _, _ in zonas)
+
+
+def test_rectangulo_invalido_se_rechaza(tmp_path):
+    ruta = tmp_path / "p.json"
+    ruta.write_text('{"x": {"variantes": [{"tamanos": [[10, 10]], "rectangulos": [[0.5, 0, 0.2, 1]]}]}}')
+    with pytest.raises(ValueError):
+        cli._cargar_plantillas(ruta)

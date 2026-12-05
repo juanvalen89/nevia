@@ -42,19 +42,56 @@ def _limpiar_equipo(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9 _.\-]", "", s)[:40].strip()
 
 
-def _cargar_plantillas(ruta: Path | None) -> dict[str, imagen.Plantilla]:
+def _rects(nombre: str, lista, clave: str) -> list[tuple[float, float, float, float]]:
+    rects = [tuple(float(x) for x in r) for r in lista or []]
+    tope = 10.0 if clave == "rectangulos_alto" else 1.0  # x en múltiplos del alto
+    for r in rects:
+        if (
+            len(r) != 4
+            or not (0 <= r[0] < r[2] <= tope)
+            or not (0 <= r[1] < r[3] <= 1)
+        ):
+            raise ValueError(f"Plantilla {nombre}: rectángulo inválido {r} en {clave} (x0, y0, x1, y1)")
+    return rects
+
+
+def _plantilla(nombre: str, p: dict) -> imagen.Plantilla:
+    return imagen.Plantilla(
+        _rects(nombre, p.get("rectangulos"), "rectangulos"),
+        p.get("mascara_circulo"),
+        _rects(nombre, p.get("rectangulos_alto"), "rectangulos_alto"),
+    )
+
+
+def _cargar_plantillas(ruta: Path | None) -> dict[str, imagen.Plantilla | imagen.Equipo]:
+    """Lee el JSON de plantillas.
+
+    Una entrada puede ser una plantilla sola (`rectangulos`, `mascara_circulo`) o un
+    equipo con `variantes` por tamaño de imagen y una plantilla `por_defecto`.
+    """
     if ruta is None:
         return {}
     datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-    plantillas = {}
+    plantillas: dict[str, imagen.Plantilla | imagen.Equipo] = {}
     for nombre, p in datos.items():
         if nombre.startswith("_"):
             continue
-        rects = [tuple(float(x) for x in r) for r in p.get("rectangulos", [])]
-        for r in rects:
-            if len(r) != 4 or not all(0 <= x <= 1 for x in r) or r[0] >= r[2] or r[1] >= r[3]:
-                raise ValueError(f"Plantilla {nombre}: rectángulo inválido {r} (x0, y0, x1, y1 en 0-1)")
-        plantillas[nombre.strip().lower()] = imagen.Plantilla(rects, p.get("mascara_circulo"))
+        clave = nombre.strip().lower()
+        if "variantes" not in p and "por_defecto" not in p:
+            plantillas[clave] = _plantilla(nombre, p)
+            continue
+        equipo = imagen.Equipo(nombre=clave)
+        for v in p.get("variantes", []):
+            pl = _plantilla(nombre, v)
+            for t in v.get("tamanos", []):
+                if len(t) != 2:
+                    raise ValueError(f"Plantilla {nombre}: tamaño inválido {t} (ancho, alto)")
+                equipo.variantes[(int(t[0]), int(t[1]))] = pl
+        if "por_defecto" in p:
+            equipo.por_defecto = _plantilla(nombre, p["por_defecto"])
+        for alias in p.get("alias", []):
+            plantillas[alias.strip().lower()] = equipo
+        plantillas[clave] = equipo
     return plantillas
 
 

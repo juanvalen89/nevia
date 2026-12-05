@@ -1,0 +1,91 @@
+{
+  "_ayuda": "Plantillas medidas en diciembre de 2026 con imágenes reales de los equipos de Consultores (solo se midió dónde cae el texto; ninguna imagen está en el repositorio). Rectángulos [x0, y0, x1, y1] en fracción del ancho y del alto. En 'rectangulos_alto' x se mide en múltiplos del alto. 'variantes' van por tamaño exacto en píxeles; un tamaño no medido usa 'por_defecto' y la imagen sale con aviso. El nombre (o un alias) va en la columna 'equipo' del manifiesto.",
+
+  "optos-california": {
+    "alias": ["optos", "california"],
+    "_nota": "Exportación color con recuadro: nombre, fecha de nacimiento, modo, fecha y hora arriba a la izquierda; modelo y fecha arriba a la derecha; datos de captura abajo en ambas esquinas. Las exportaciones en gris sin recuadro no traen texto. No se usa el círculo: el campo amplio llena el cuadro.",
+    "variantes": [
+      {
+        "tamanos": [[3997, 3989]],
+        "rectangulos": [[0.0, 0.0, 0.25, 0.13], [0.68, 0.0, 1.0, 0.11], [0.0, 0.92, 0.2, 1.0], [0.86, 0.92, 1.0, 1.0]],
+        "mascara_circulo": false
+      },
+      {
+        "tamanos": [[3900, 3072], [3600, 2700]],
+        "rectangulos": [],
+        "mascara_circulo": false
+      }
+    ],
+    "por_defecto": {
+      "rectangulos": [[0.0, 0.0, 0.25, 0.13], [0.68, 0.0, 1.0, 0.11], [0.0, 0.92, 0.2, 1.0], [0.86, 0.92, 1.0, 1.0]],
+      "mascara_circulo": false
+    }
+  },
+
+  "topcon-trc50": {
+    "alias": ["topcon", "rx50", "trc-50dx"],
+    "_nota": "En las exportaciones revisadas no hay texto impreso: alcanza con poner en negro todo lo que queda fuera del círculo (ahí iría cualquier rótulo). Tamaños vistos: 2576x1934, 2588x1958, 1616x1216, 1392x1040, 1388x1038, 1320x1032 (angio, gris).",
+    "variantes": [
+      {
+        "tamanos": [[2576, 1934], [2588, 1958], [2588, 1956], [1616, 1216], [1392, 1040], [1388, 1038], [1320, 1032]],
+        "rectangulos": [],
+        "mascara_circulo": true
+      }
+    ],
+    "por_defecto": {"rectangulos": [], "mascara_circulo": true}
+  },
+
+  "heidelberg-spectralis": {
+    "alias": ["heidelberg", "spectralis", "oct"],
+    "_nota": "Tres familias. (1) Imagen IR + cortes exportada desde Heyex (alto 596, 1242 o 2275; el ancho cambia): apellido, nombre, fecha de nacimiento o número de paciente, fecha del estudio y ojo abajo a la izquierda del panel IR (desde el 83 % del alto). Se tapa con rectangulos_alto porque el panel IR mide siempre lo mismo en función del alto. (2) Captura de pantalla de Heyex 2 (1596x1030, 1596x990): nombre y ojo en la barra de arriba, botones abajo. (3) Hoja de informe (948x937, 948x933): paciente, fecha de nacimiento, sexo, fecha de examen y operador arriba; diagnóstico y fecha de impresión abajo.",
+    "variantes": [
+      {
+        "tamanos": [[1596, 1030], [1596, 990]],
+        "rectangulos": [[0.0, 0.0, 1.0, 0.04], [0.0, 0.955, 1.0, 1.0]],
+        "mascara_circulo": false
+      },
+      {
+        "tamanos": [[948, 937], [948, 933]],
+        "rectangulos": [[0.0, 0.0, 1.0, 0.08], [0.0, 0.89, 1.0, 1.0]],
+        "mascara_circulo": false
+      },
+      {
+        "tamanos": [[1048, 713]],
+        "rectangulos": [[0.0, 0.0, 1.0, 0.07], [0.7, 0.93, 1.0, 1.0]],
+        "mascara_circulo": false
+      },
+      {
+        "tamanos": [[4234, 1242], [2634, 1242], [4234, 2275], [1264, 596], [1008, 596], [1520, 596], [2032, 596]],
+        "rectangulos_alto": [[0.0, 0.83, 1.0, 1.0]],
+        "rectangulos": [[0.88, 0.955, 1.0, 1.0]],
+        "mascara_circulo": false
+      }
+    ],
+    "por_defecto": {
+      "rectangulos": [[0.0, 0.0, 1.0, 0.05]],
+      "rectangulos_alto": [[0.0, 0.83, 1.0, 1.0]],
+      "mascara_circulo": false
+    }
+  },
+
+  "quantel": {
+    "alias": ["quantel-medical", "ecografo", "compact-touch", "aviso"],
+    "_nota": "Compact Touch (1024x768) y Aviso (1280x959): fecha y equipo en el primer renglón y nombre del paciente con las ganancias en el segundo, arriba de todo. Abajo a la izquierda, datos de la sonda (sin datos del paciente, se tapan igual).",
+    "variantes": [
+      {
+        "tamanos": [[1024, 768]],
+        "rectangulos": [[0.0, 0.0, 1.0, 0.085], [0.0, 0.9, 0.28, 1.0]],
+        "mascara_circulo": false
+      },
+      {
+        "tamanos": [[1280, 959]],
+        "rectangulos": [[0.0, 0.0, 1.0, 0.12], [0.0, 0.95, 0.2, 1.0]],
+        "mascara_circulo": false
+      }
+    ],
+    "por_defecto": {
+      "rectangulos": [[0.0, 0.0, 1.0, 0.12], [0.0, 0.9, 0.28, 1.0]],
+      "mascara_circulo": false
+    }
+  }
+}
